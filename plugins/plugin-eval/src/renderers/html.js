@@ -150,7 +150,20 @@ function renderNextAction(nextAction) {
 export function renderHtml(result) {
   if (result.kind === "comparison") {
     const signed = (value) => `${value >= 0 ? "+" : ""}${value}`;
-    const deltas = result.budgetDelta;
+    const formatDelta = (comparable, note, ...values) => {
+      if (comparable === false || !values.every(Number.isFinite)) {
+        return note ? `not comparable. ${note}` : "not comparable.";
+      }
+      return values.map(signed).join(" / ");
+    };
+    const scoreDelta = formatDelta(result.scoreComparable, result.comparisonNote, result.scoreDelta);
+    const budgetDelta = formatDelta(
+      result.budgetComparable,
+      result.budgetComparisonNote,
+      result.budgetDelta?.trigger_cost_tokens,
+      result.budgetDelta?.invoke_cost_tokens,
+      result.budgetDelta?.deferred_cost_tokens,
+    );
     return `<!doctype html>
 <html lang="en">
   <head>
@@ -163,10 +176,10 @@ export function renderHtml(result) {
       <h1>Plugin Eval Comparison: ${escapeHtml(result.target.name)}</h1>
       <h2>Changes</h2>
       ${renderList([
-        `Score delta: ${signed(result.scoreDelta)}`,
+        `Score delta: ${scoreDelta}`,
         `Grade: ${result.gradeBefore} → ${result.gradeAfter}`,
         `Risk: ${result.riskBefore} → ${result.riskAfter}`,
-        `Budget delta (trigger/invoke/deferred): ${signed(deltas.trigger_cost_tokens)} / ${signed(deltas.invoke_cost_tokens)} / ${signed(deltas.deferred_cost_tokens)}`,
+        `Budget delta (trigger/invoke/deferred): ${budgetDelta}`,
       ])}
       <h2>New Failures</h2>
       ${renderOptionalList(result.newFailures, "No new failures were introduced.")}

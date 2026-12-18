@@ -698,6 +698,39 @@ test("CLI compare renders comparison results as HTML", async (t) => {
   assert.match(html, /Address the new failures first/);
 });
 
+test("comparison HTML handles incomparable scores and budgets independently", () => {
+  const report = {
+    target: { name: "Example", kind: "skill", path: "./example" },
+    summary: { score: 82, grade: "B", riskLevel: "low" },
+    checks: [],
+    budgets: {},
+  };
+  const comparison = compareResults(report, report);
+  const score = {
+    scoreComparable: false,
+    scoreDelta: null,
+    comparisonNote: "Different <scopes> & methods.",
+  };
+  const budget = {
+    budgetComparable: false,
+    budgetDelta: { trigger_cost_tokens: null, invoke_cost_tokens: null, deferred_cost_tokens: null },
+    budgetComparisonNote: 'Different "versions" & <paths>.',
+  };
+
+  const scoreHtml = renderPayload({ ...comparison, ...score }, "html");
+  assert.match(scoreHtml, /Score delta: not comparable\. Different &lt;scopes&gt; &amp; methods\./);
+  assert.match(scoreHtml, /Budget delta \(trigger\/invoke\/deferred\): \+0 \/ \+0 \/ \+0/);
+
+  const budgetHtml = renderPayload({ ...comparison, ...budget }, "html");
+  assert.match(budgetHtml, /Score delta: \+0/);
+  assert.match(budgetHtml, /Budget delta \(trigger\/invoke\/deferred\): not comparable\. Different &quot;versions&quot; &amp; &lt;paths&gt;\./);
+
+  const bothHtml = renderPayload({ ...comparison, ...score, ...budget }, "html");
+  assert.doesNotMatch(bothHtml, /\+null/);
+  assert.match(bothHtml, /Score delta: not comparable/);
+  assert.match(bothHtml, /Budget delta \(trigger\/invoke\/deferred\): not comparable/);
+});
+
 test("CLI analyze, report, compare, and explain-budget commands work together", async () => {
   const tempDir = await makeTempDir("plugin-eval-cli");
   const resultPath = path.join(tempDir, "result.json");
